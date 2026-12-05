@@ -751,7 +751,7 @@ AC_CHECK_FUNCS([uuidgen],,[found_uuid_function=no])
 if test "x$with_uuid" != "xno"; then
   if test "x${found_uuid_function}" != "xyes";
   then
-    AC_CHECK_LIB(uuid_generate, uuid, [
+    AC_CHECK_LIB(uuid, uuid_generate, [
       AC_DEFINE([HAVE_LIBUUID],1,[Define to 1 if you have the uuid library (-luuid).])
       testdisk_LDADD="-luuid $testdisk_LDADD"
       have_uuid=yes
@@ -761,7 +761,7 @@ if test "x$with_uuid" != "xno"; then
   if test "x$found_uuid_function" != "xyes";
   then
     found_uuid_function=yes
-    AC_CHECK_LIB(uuid_create, uuid, [
+    AC_CHECK_LIB(uuid, uuid_create, [
       AC_DEFINE([HAVE_LIBUUID],1,[Define to 1 if you have the uuid library (-luuid).])
       testdisk_LDADD="-luuid $testdisk_LDADD"
       have_uuid=yes
