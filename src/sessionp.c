@@ -139,7 +139,7 @@ int session_load(char **cmd_device, char **current_cmd, alloc_data_t *list_free_
   pos++;
   /* get current disk */
   info=pos;
-  pos=strstr(info," ");
+  pos=strrchr(info,' ');
   if(pos==NULL)
   {
     free(buffer);
