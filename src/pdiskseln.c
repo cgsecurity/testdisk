@@ -248,7 +248,7 @@ int do_curses_photorec(struct ph_param *params, struct ph_options *options, cons
   static alloc_data_t list_search_space={
     .list = TD_LIST_HEAD_INIT(list_search_space.list)
   };
-  const int resume_session=(params->cmd_device!=NULL && strcmp(params->cmd_device,"resume")==0);
+  const int resume_session=(params->cmd_run!=NULL && strcmp(params->cmd_run,"resume")==0);
 #ifndef DISABLED_FOR_FRAMAC
   if(params->cmd_device==NULL || resume_session!=0)
   {

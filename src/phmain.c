@@ -242,7 +242,7 @@ int main( int argc, char **argv )
 #ifndef DISABLED_FOR_FRAMAC
     if((strcmp(argv[i],"/logname")==0) ||(strcmp(argv[i],"-logname")==0))
     {
-      if(i+2>=argc)
+      if(i+1>=argc)
       {
 	display_help();
 	free(params.recup_dir);
@@ -320,13 +320,6 @@ int main( int argc, char **argv )
 	free(params.recup_dir);
 	return 1;
       }
-#ifndef DISABLED_FOR_FRAMAC
-      if(strcmp(argv[i+1],"resume")==0)
-      {
-	params.cmd_device=argv[++i];
-      }
-      else
-#endif
       {
         disk_t *disk_car;
         params.cmd_device=argv[++i];
