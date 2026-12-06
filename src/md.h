@@ -144,7 +144,7 @@ typedef struct mdp_superblock_s {
 	uint32_t failed_disks;	/*  4 Number of failed disks		      */
 	uint32_t spare_disks;	/*  5 Number of spare disks		      */
 	uint32_t sb_csum;		/*  6 checksum of the whole superblock        */
-#ifdef __BIG_ENDIAN
+#if  __BYTE_ORDER ==  __BIG_ENDIAN
 	uint32_t events_hi;	/*  7 high-order of superblock update count   */
 	uint32_t events_lo;	/*  8 low-order of superblock update count    */
 #else
@@ -242,9 +242,7 @@ struct mdp_superblock_1 {
 	 * into the 'roles' value.  If a device is spare or faulty, then it doesn't
 	 * have a meaningful role.
 	 */
-#if !defined(__FRAMAC__)
-	uint16_t	dev_roles[0];	/* role in array, or 0xffff for a spare, or 0xfffe for faulty */
-#endif
+	uint16_t	dev_roles[384];	/* role in array, or 0xffff for a spare, or 0xfffe for faulty */
 };
 
 #if 0
@@ -260,6 +258,11 @@ static inline uint64_t md_event(mdp_super_t *sb) {
   @ requires valid_disk(disk_car);
   @ requires \valid(partition);
   @ requires separation: \separated(disk_car, partition);
+  @ decreases 0;
+  @ assigns partition->upart_type;
+  @ assigns partition->fsname[0 .. 127];
+  @ assigns partition->info[0 .. 127];
+  @ assigns errno;
   @*/
 int check_MD(disk_t *disk_car, partition_t *partition, const int verbose);
 
@@ -269,6 +272,7 @@ int check_MD(disk_t *disk_car, partition_t *partition, const int verbose);
   @ requires \valid_read(sb);
   @ requires \valid(partition);
   @ requires separation: \separated(disk_car, sb, partition);
+  @ assigns *partition;
   @*/
 int recover_MD(const disk_t *disk_car, const struct mdp_superblock_s *sb, partition_t *partition, const int verbose, const int dump_ind);
 
@@ -277,6 +281,9 @@ int recover_MD(const disk_t *disk_car, const struct mdp_superblock_s *sb, partit
   @ requires valid_disk(disk_car);
   @ requires \valid(partition);
   @ requires separation: \separated(disk_car, partition);
+  @ decreases 0;
+  @ assigns *partition;
+  @ assigns  errno;
   @*/
 int recover_MD_from_partition(disk_t *disk_car, partition_t *partition, const int verbose);
 
