@@ -227,14 +227,22 @@ void json_log_session_resume(const struct ph_param *params, const char *saved_de
 void json_log_progress(const struct ph_param *params, const unsigned int pass, const uint64_t offset)
 {
   const time_t current_time = time(NULL);
+  int offset_in_partition;
+  uint64_t done;
   if (!json_log_handle || !params || !params->partition || !params->disk || params->disk->sector_size == 0)
     return;
+
+  /* At the end of a pass, status_inc() has already set params->offset to PH_INVALID_OFFSET. */
+  offset_in_partition = (offset != PH_INVALID_OFFSET &&
+      offset >= params->partition->part_offset &&
+      offset - params->partition->part_offset <= params->partition->part_size);
+  done = (offset_in_partition ? offset - params->partition->part_offset : params->partition->part_size);
 
   fprintf(json_log_handle, "{");
   json_write_timestamp(json_log_handle);
   fprintf(json_log_handle, ",\"type\":\"progress\"");
   fprintf(json_log_handle, ",\"pass\":%u", pass);
-  fprintf(json_log_handle, ",\"current_sector\":%llu", (unsigned long long)((offset - params->partition->part_offset) / params->disk->sector_size));
+  fprintf(json_log_handle, ",\"current_sector\":%llu", (unsigned long long)(done / params->disk->sector_size));
   fprintf(json_log_handle, ",\"total_sectors\":%llu", (unsigned long long)(params->partition->part_size / params->disk->sector_size));
   fprintf(json_log_handle, ",\"files_found\":%u", params->file_nbr);
 
@@ -245,8 +253,9 @@ void json_log_progress(const struct ph_param *params, const unsigned int pass, c
         (unsigned)(elapsed_time/60%60),
         (unsigned)(elapsed_time%60));
 
-    if (offset > params->partition->part_offset && params->status != STATUS_EXT2_ON_BF && params->status != STATUS_EXT2_OFF_BF) {
-      const time_t eta = (params->partition->part_offset + params->partition->part_size - 1 - offset) * elapsed_time / (offset - params->partition->part_offset);
+    if (offset_in_partition && done > 0 && done < params->partition->part_size &&
+        params->status != STATUS_EXT2_ON_BF && params->status != STATUS_EXT2_OFF_BF) {
+      const time_t eta = (params->partition->part_size - done - 1) * elapsed_time / done;
       fprintf(json_log_handle, ",\"estimated_time\":\"%uh%02um%02us\"",
           (unsigned)(eta/3600),
           (unsigned)((eta/60)%60),
