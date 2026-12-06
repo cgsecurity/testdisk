@@ -234,7 +234,8 @@ void json_log_progress(const struct ph_param *params, const unsigned int pass, c
   json_write_timestamp(json_log_handle);
   fprintf(json_log_handle, ",\"type\":\"progress\"");
   fprintf(json_log_handle, ",\"pass\":%u", pass);
-  fprintf(json_log_handle, ",\"current_sector\":%llu", (unsigned long long)((offset - params->partition->part_offset) / params->disk->sector_size));
+  if(offset != PH_INVALID_OFFSET && offset >= params->partition->part_offset)
+    fprintf(json_log_handle, ",\"current_sector\":%llu", (unsigned long long)((offset - params->partition->part_offset) / params->disk->sector_size));
   fprintf(json_log_handle, ",\"total_sectors\":%llu", (unsigned long long)(params->partition->part_size / params->disk->sector_size));
   fprintf(json_log_handle, ",\"files_found\":%u", params->file_nbr);
 
@@ -245,7 +246,9 @@ void json_log_progress(const struct ph_param *params, const unsigned int pass, c
         (unsigned)(elapsed_time/60%60),
         (unsigned)(elapsed_time%60));
 
-    if (offset > params->partition->part_offset && params->status != STATUS_EXT2_ON_BF && params->status != STATUS_EXT2_OFF_BF) {
+    if (offset != PH_INVALID_OFFSET && offset > params->partition->part_offset &&
+	params->partition->part_offset + params->partition->part_size - 1 >= offset &&
+	params->status != STATUS_EXT2_ON_BF && params->status != STATUS_EXT2_OFF_BF) {
       const time_t eta = (params->partition->part_offset + params->partition->part_size - 1 - offset) * elapsed_time / (offset - params->partition->part_offset);
       fprintf(json_log_handle, ",\"estimated_time\":\"%uh%02um%02us\"",
           (unsigned)(eta/3600),
