@@ -33,13 +33,17 @@
 #include <QFileDialog>
 #include <QFontDatabase>
 #include <QHBoxLayout>
+#include <QHeaderView>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QProcess>
+#include <QProgressBar>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QStackedWidget>
 #include <QStandardPaths>
+#include <QTableWidget>
 #include <QTemporaryDir>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -77,6 +81,39 @@ static bool has_partitions(const QString &results)
   return results.startsWith(QStringLiteral("Results\n")) && results.size()>8 && results.at(8)!='\n';
 }
 
+/* Rows of {status, type, name, size, details, sectors} from the log_partition() lines that
+   follow "Results": the partition, then an optional "     <info>, <size>" line */
+static QList<QStringList> parse_partitions(const QString &results)
+{
+  static const QRegularExpression part(QStringLiteral("^(?:   |[ \\d]\\d )(.) (.{20,}?) [ \\d]*? (\\d+)(?: \\[(.*)\\])?$"));
+  static const QRegularExpression info(QStringLiteral("^     (.*), ([^,]+)$"));
+  QList<QStringList> rows;
+  const QStringList lines=results.split('\n');
+  for(int i=1; i<lines.size() && !lines.at(i).isEmpty(); i++)
+  {
+    const QRegularExpressionMatch p=part.match(lines.at(i));
+    if(p.hasMatch())
+    {
+      const QString c=p.captured(1);
+      const QString status=
+	c==QLatin1String("*") ? QObject::tr("Primary, bootable") :
+	c==QLatin1String("P") ? QObject::tr("Primary") :
+	c==QLatin1String("L") ? QObject::tr("Logical") :
+	c==QLatin1String("E") ? QObject::tr("Extended") :
+	c==QLatin1String("D") ? QObject::tr("Deleted") : c.trimmed();
+      rows << QStringList({status, p.captured(2).trimmed(), p.captured(4), QString(), QString(), p.captured(3)});
+      continue;
+    }
+    const QRegularExpressionMatch m=info.match(lines.at(i));
+    if(m.hasMatch() && !rows.isEmpty())
+    {
+      rows.last()[3]=m.captured(2);
+      rows.last()[4]=m.captured(1);
+    }
+  }
+  return rows;
+}
+
 static QString strip_ansi(QString s)
 {
   static const QRegularExpression re(QStringLiteral("\x1b\\[[0-9;?]*[A-Za-z]|\x1b[()][0-9A-Za-z]|\x1b[=>]"));
@@ -96,7 +133,16 @@ static void self_test()
   assert(!has_partitions("Results\n\ninterface_write()\n"));
   assert(!has_partitions(QString()));
   assert(strip_ansi("\x1b[1;1H\x1b[?25lDisk")=="Disk");
+  const QList<QStringList> p=parse_partitions(QStringLiteral("Results\n"
+	"   * FAT32                    0  32 33    12 223 19     204800 [PHOTOS]\n"
+	"     FAT32, blocksize=512, 104 MB / 100 MiB\n"
+	" 2 P Linux filesys. data       206848     409599     202752\n"
+	"\ninterface_write()\n 1 * FAT32                    0  32 33    12 223 19     204800\n"));
+  assert(p.size()==2);
+  assert(p.at(0)==QStringList({"Primary, bootable", "FAT32", "PHOTOS", "104 MB / 100 MiB", "FAT32, blocksize=512", "204800"}));
+  assert(p.at(1)==QStringList({"Primary", "Linux filesys. data", "", "", "", "202752"}));
   (void)d;
+  (void)p;
 }
 
 int main(int argc, char *argv[])
@@ -136,11 +182,44 @@ int main(int argc, char *argv[])
   auto *deeper=new QPushButton(QObject::tr("Deeper Search"));
   auto *write=new QPushButton(QObject::tr("Write partition table..."));
   auto *stop=new QPushButton(QObject::tr("Stop"));
+  auto *files=new QPushButton(QObject::tr("Recover files..."));
   auto *status=new QLabel;
   auto *output=new QPlainTextEdit;
   output->setReadOnly(true);
   output->setLineWrapMode(QPlainTextEdit::NoWrap);
   output->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+
+  auto *table=new QTableWidget(0, 6);
+  table->setHorizontalHeaderLabels({QObject::tr("Status"), QObject::tr("Type"), QObject::tr("Name"),
+      QObject::tr("Size"), QObject::tr("Details"), QObject::tr("Sectors")});
+  table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+  table->setSelectionBehavior(QAbstractItemView::SelectRows);
+  table->verticalHeader()->hide();
+  table->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+  table->horizontalHeader()->setSectionResizeMode(4, QHeaderView::Stretch);
+  table->setAlternatingRowColors(true);
+
+  /* The view shows one of: guidance, the found partitions, or testdisk's output when something failed */
+  const QString welcome=QObject::tr("1. Choose the disk, or open a disk image.\n"
+      "2. Click Quick Search. Use Deeper Search if a partition is missing.\n"
+      "3. Check the results, then click Write partition table.\n\n"
+      "To get deleted files back, click Recover files.");
+  auto *hint=new QLabel(welcome);
+  hint->setAlignment(Qt::AlignCenter);
+  hint->setWordWrap(true);
+  auto *view=new QStackedWidget;
+  view->addWidget(hint);
+  view->addWidget(table);
+  view->addWidget(output);
+  auto *progress=new QProgressBar;
+  progress->setRange(0, 0);	/* testdisk /cmd reports no percentage */
+  progress->setTextVisible(false);
+  progress->hide();
+
+  quick->setToolTip(QObject::tr("Fast search for lost partitions"));
+  deeper->setToolTip(QObject::tr("Slower, reads much more of the disk"));
+  write->setToolTip(QObject::tr("Save the found partitions to the disk"));
+  files->setToolTip(QObject::tr("Open QPhotoRec to recover files to a folder you choose"));
 
   auto *row1=new QHBoxLayout;
   row1->addWidget(new QLabel(QObject::tr("Disk:")));
@@ -153,13 +232,17 @@ int main(int argc, char *argv[])
   row2->addStretch();
   row2->addWidget(quick);
   row2->addWidget(deeper);
-  row2->addWidget(write);
   row2->addWidget(stop);
+  auto *row3=new QHBoxLayout;
+  row3->addWidget(files);
+  row3->addWidget(status, 1);
+  row3->addWidget(write);
   auto *layout=new QVBoxLayout(&win);
   layout->addLayout(row1);
   layout->addLayout(row2);
-  layout->addWidget(output, 1);
-  layout->addWidget(status);
+  layout->addWidget(view, 1);
+  layout->addWidget(progress);
+  layout->addLayout(row3);
   win.resize(900, 600);
 
   QProcess proc;
@@ -181,8 +264,9 @@ int main(int argc, char *argv[])
   auto isWrite=[&]() { return runningCmd.endsWith(QStringLiteral(",write")); };
   auto setBusy=[&](bool busy, const QString &msg) {
     status->setText(msg);
-    for(QWidget *w : {(QWidget*)disks, (QWidget*)refresh, (QWidget*)openImg, (QWidget*)arch, (QWidget*)quick, (QWidget*)deeper})
-      w->setEnabled(!busy && (w==refresh || w==openImg || w==arch || w==disks || disks->count()>0));
+    progress->setVisible(busy);
+    for(QWidget *w : {(QWidget*)disks, (QWidget*)refresh, (QWidget*)openImg, (QWidget*)arch, (QWidget*)quick, (QWidget*)deeper, (QWidget*)files})
+      w->setEnabled(!busy && (w==refresh || w==openImg || w==arch || w==disks || w==files || disks->count()>0));
     write->setEnabled(!busy && !lastSearchCmd.isEmpty());
     stop->setEnabled(busy && !isWrite());	/* never interrupt a partition table write */
   };
@@ -222,12 +306,21 @@ int main(int argc, char *argv[])
     runningCmd=(a.isEmpty() ? QString() : a + ",") + action;
     QFile::remove(logPath);
     output->clear();
-    setBusy(true, QObject::tr("Running testdisk /cmd %1 %2 ...").arg(disks->currentData().toString(), runningCmd));
+    table->setRowCount(0);
+    hint->setText(isWrite() ? QObject::tr("Writing the partition table. Do not unplug the disk.") :
+	QObject::tr("Searching for partitions. This can take a long time on a large disk."));
+    view->setCurrentWidget(hint);
+    setBusy(true, isWrite() ? QObject::tr("Writing...") : QObject::tr("Searching..."));
     start({QStringLiteral("/logname"), logPath, QStringLiteral("/debug"), QStringLiteral("/cmd"), disks->currentData().toString(), runningCmd});
   };
   auto invalidate=[&]() {
     lastSearchCmd.clear();
     write->setEnabled(false);
+  };
+  auto showWelcome=[&]() {
+    invalidate();
+    hint->setText(welcome);
+    view->setCurrentWidget(hint);
   };
 
   QObject::connect(&proc, &QProcess::errorOccurred, [&](QProcess::ProcessError) {
@@ -251,7 +344,10 @@ int main(int argc, char *argv[])
 	disks->addItem(keep, keep);	/* keep an image opened by the user */
       disks->setCurrentIndex(qMax(0, disks->findData(keep)));
       if(disks->count()==0)
+      {
 	output->setPlainText(out);	/* e.g. "You need to be root to use TestDisk." */
+	view->setCurrentWidget(output);
+      }
       setBusy(false, QObject::tr("%n disk(s) found", "", disks->count()));
       return;
     }
@@ -260,18 +356,29 @@ int main(int argc, char *argv[])
     const QString results=results_from_log(log);
     const bool ok=(st==QProcess::NormalExit && code==0);
     const bool found=has_partitions(results);
+    const QList<QStringList> rows=parse_partitions(results);
+    table->setRowCount(rows.size());
+    for(int r=0; r<rows.size(); r++)
+      for(int c=0; c<rows.at(r).size(); c++)
+	table->setItem(r, c, new QTableWidgetItem(rows.at(r).at(c)));
     output->setPlainText(!results.isEmpty() ? results : !log.isEmpty() ? log : out);
     if(ok && found && (runningCmd.endsWith(QStringLiteral("analyze")) || runningCmd.endsWith(QStringLiteral("analyze,search"))))
       lastSearchCmd=runningCmd;
     QString msg=st==QProcess::CrashExit ? QObject::tr("Stopped") :
 	!ok ? QObject::tr("testdisk failed (exit code %1)").arg(code) :
 	!found ? QObject::tr("Done, no partition found") : QObject::tr("Done");
+    bool failed=(!ok && st!=QProcess::CrashExit);
     if(isWrite())
     {
       invalidate();
       /* interface_write() logs "write!" only when the table is really written */
-      msg=log.contains(QStringLiteral("\nwrite!\n")) ? QObject::tr("Partition table written") : QObject::tr("Partition table NOT written: %1").arg(msg);
+      const bool written=log.contains(QStringLiteral("\nwrite!\n"));
+      msg=written ? QObject::tr("Partition table written") : QObject::tr("Partition table NOT written: %1").arg(msg);
+      failed=failed || !written;
     }
+    hint->setText(st==QProcess::CrashExit ? QObject::tr("Search stopped.") :
+	QObject::tr("No partition found. Try Deeper Search, or another partition table type."));
+    view->setCurrentWidget(failed ? static_cast<QWidget*>(output) : !rows.isEmpty() ? static_cast<QWidget*>(table) : hint);
     setBusy(false, msg);
   });
 
@@ -286,11 +393,23 @@ int main(int argc, char *argv[])
     disks->setCurrentIndex(disks->findData(file));
     setBusy(false, QString());
   });
-  QObject::connect(disks, QOverload<int>::of(&QComboBox::currentIndexChanged), invalidate);
-  QObject::connect(arch, QOverload<int>::of(&QComboBox::currentIndexChanged), invalidate);
+  QObject::connect(disks, QOverload<int>::of(&QComboBox::currentIndexChanged), showWelcome);
+  QObject::connect(arch, QOverload<int>::of(&QComboBox::currentIndexChanged), showWelcome);
   QObject::connect(quick, &QPushButton::clicked, [&]() { runCmd(QStringLiteral("analyze")); });
   QObject::connect(deeper, &QPushButton::clicked, [&]() { runCmd(QStringLiteral("analyze,search")); });
   QObject::connect(stop, &QPushButton::clicked, [&]() { proc.kill(); });
+  /* TestDisk only restores partitions; QPhotoRec recovers files and asks where to save them */
+  QObject::connect(files, &QPushButton::clicked, [&]() {
+    /* qphotorec_win is the name used in the Windows zip */
+    for(const QString &name : {QStringLiteral("qphotorec"), QStringLiteral("qphotorec_win")})
+      for(const QStringList &dirs : {QStringList(QCoreApplication::applicationDirPath()), QStringList()})
+      {
+	const QString p=QStandardPaths::findExecutable(name, dirs);
+	if(!p.isEmpty() && QProcess::startDetached(p, QStringList()))
+	  return;
+      }
+    QMessageBox::critical(&win, win.windowTitle(), QObject::tr("The qphotorec program could not be started. Put it next to qtestdisk or in PATH."));
+  });
   QObject::connect(write, &QPushButton::clicked, [&]() {
     const QString dev=disks->currentData().toString();
     if(QMessageBox::warning(&win, QObject::tr("Write partition table"),
