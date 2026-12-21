@@ -112,7 +112,7 @@ static long int dir_aff_ncurses(disk_t *disk, const partition_t *partition, dir_
   int quit=0;
   int ask_destination=1;
   WINDOW *window=(WINDOW*)dir_data->display;
-  const char *needle=NULL;
+  static const char *needle=NULL;
   do
   {
     int offset=0;
@@ -266,7 +266,13 @@ static long int dir_aff_ncurses(disk_t *disk, const partition_t *partition, dir_
 	waddstr(window,"'c'");
 	if(has_colors())
 	  wbkgdset(window,' ' | COLOR_PAIR(0));
-	waddstr(window," to copy the current file");
+	waddstr(window," to copy the current file, ");
+	if(has_colors())
+	  wbkgdset(window,' ' | A_BOLD | COLOR_PAIR(0));
+	waddstr(window,"'/'");
+	if(has_colors())
+	  wbkgdset(window,' ' | COLOR_PAIR(0));
+	waddstr(window," to search");
       }
       wrefresh(window);
       /* Using gnome terminal under FC3, TERM=xterm, the screen is not always correct */
@@ -514,69 +520,36 @@ static long int dir_aff_ncurses(disk_t *disk, const partition_t *partition, dir_
 	  case '/':
 	  case 'f':
 	    needle=ask_string_ncurses("Filename to find ? ");
-	    if(needle!=NULL && needle[0]!='\0' && pos->next!=&dir_list->list)
-	    {
-	      const file_info_t *tmp;
-	      struct td_list_head *pos_org=pos;
-	      const int pos_num_org=pos_num;
-	      tmp=td_list_entry(pos, file_info_t, list);
-	      while(pos->next!=&dir_list->list &&
-		  strcasestr(tmp->name, needle)==NULL)
-	      {
-		pos=pos->next;
-		tmp=td_list_entry(pos, file_info_t, list);
-		pos_num++;
-	      }
-	      if(strcasestr(tmp->name, needle)==NULL)
-	      {
-		pos=pos_org;
-		pos_num=pos_num_org;
-	      }
-	    }
-	    break;
+	    /* fallthrough */
 	  case 'n':
-	    if(needle!=NULL && needle[0]!='\0' && pos->next!=&dir_list->list)
-	    {
-	      const file_info_t *tmp;
-	      struct td_list_head *pos_org=pos;
-	      const int pos_num_org=pos_num;
-	      pos=pos->next;
-	      tmp=td_list_entry(pos, file_info_t, list);
-	      pos_num++;
-	      while(pos->next!=&dir_list->list &&
-		  strcasestr(tmp->name, needle)==0)
-	      {
-		pos=pos->next;
-		tmp=td_list_entry(pos, file_info_t, list);
-		pos_num++;
-	      }
-	      if(strcasestr(tmp->name, needle)==0)
-	      {
-		pos=pos_org;
-		pos_num=pos_num_org;
-	      }
-	    }
-	    break;
 	  case 'N':
-	    if(needle!=NULL && needle[0]!='\0' && pos->prev!=&dir_list->list)
+	    if(needle!=NULL && needle[0]!='\0')
 	    {
+	      const struct td_list_head *pos_org=pos;
 	      const file_info_t *tmp;
-	      struct td_list_head *pos_org=pos;
-	      const int pos_num_org=pos_num;
-	      pos=pos->prev;
-	      tmp=td_list_entry(pos, file_info_t, list);
-	      pos_num--;
-	      while(pos->prev!=&dir_list->list &&
-		  strcasestr(tmp->name, needle)==0)
+	      do
 	      {
-		pos=pos->prev;
-		tmp=td_list_entry(pos, file_info_t, list);
-		pos_num--;
-	      }
-	      if(strcasestr(tmp->name, needle)==0)
+		pos=(car=='N' ? pos->prev : pos->next);
+		/* Wrap around */
+		if(pos==&dir_list->list)
+		  pos=(car=='N' ? pos->prev : pos->next);
+		tmp=td_list_entry_const(pos, const file_info_t, list);
+	      } while(pos!=pos_org && strcasestr(tmp->name, needle)==NULL);
+	      pos_num=0;
+	      for(file_walker=dir_list->list.next; file_walker!=pos; file_walker=file_walker->next)
+		pos_num++;
+	      wmove(window,5,0);
+	      if(strcasestr(tmp->name, needle)!=NULL)
+		waddstr(window,"'n' next, 'N' previous");
+	      else
 	      {
-		pos=pos_org;
-		pos_num=pos_num_org;
+		if(has_colors())
+		  wbkgdset(window,' ' | A_BOLD | COLOR_PAIR(1));
+		/* "Previous" is displayed at column 51 */
+		wprintw(window,"Not found: %.39s", needle);
+		if(has_colors())
+		  wbkgdset(window,' ' | COLOR_PAIR(0));
+		beep();
 	      }
 	    }
 	    break;
