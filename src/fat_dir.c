@@ -101,6 +101,28 @@ static inline void fat16_towchar(wchar_t *dst, const uint8_t *src, size_t len)
   }
 }
 
+/*@
+  @ assigns \nothing;
+  @*/
+static int is_valid_char_in_filename(const wchar_t car)
+{
+  switch(car)
+  {
+    case '\\':
+    case '/':
+    case ':':
+    case '*':
+    case '?':
+    case '"':
+    case '<':
+    case '>':
+    case '|':
+      return 0;
+    default:
+      return 1;
+  }
+}
+
 int dir_fat_aux(const unsigned char*buffer, const unsigned int size, const unsigned int param, file_info_t *dir_list)
 {
   const struct msdos_dir_entry *de=(const struct msdos_dir_entry*)buffer;
@@ -304,14 +326,22 @@ RecEnd:
 #endif
 	  if(sizec <= 0)
 	  {
-	    new_file->name[o++]=unicode[i];
+	    if(is_valid_char_in_filename(unicode[i]))
+	      new_file->name[o++]=unicode[i];
+	    else
+	      new_file->name[o++]='_';
 	    utf8=0;
 	  }
 	  else
 	    o += sizec;
 	}
 	else
-	  new_file->name[o++]=unicode[i];
+	{
+	  if(is_valid_char_in_filename(unicode[i]))
+	    new_file->name[o++]=unicode[i];
+	  else
+	    new_file->name[o++]='_';
+	}
       }
       new_file->name[o]='\0';
       new_file->st_ino=inode;

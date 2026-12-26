@@ -244,8 +244,16 @@ static int list_dir_proc2(ext2_ino_t dir,
   {
     const unsigned int thislen = ((dirent->name_len & 0xFF) < EXT2_NAME_LEN) ?
       (dirent->name_len & 0xFF) : EXT2_NAME_LEN;
+    unsigned int i;
     new_file->name=(char *)MALLOC(thislen+1);
-    memcpy(new_file->name, dirent->name, thislen);
+    for(i=0; i<thislen; i++)
+    {
+      const char c=dirent->name[i];
+      if(c == '/')
+	new_file->name[i]='_';
+      else
+	new_file->name[i]=c;
+    }
     new_file->name[thislen] = '\0';
   }
   if(entry==DIRENT_DELETED_FILE)

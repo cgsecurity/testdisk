@@ -696,6 +696,13 @@ static copy_dir_t copy_dir(WINDOW *window, disk_t *disk, const partition_t *part
     const file_info_t *current_file;
     current_file=td_list_entry(file_walker, file_info_t, list);
     dir_data->current_directory[current_directory_namelength]='\0';
+#if defined(WIN32) || defined(DJGPP)
+    if(strchr(current_file->name, '\\'))
+      continue;
+#else
+    if(strchr(current_file->name, '/'))
+      continue;
+#endif
     if(current_directory_namelength+1+strlen(current_file->name)<sizeof(dir_data->current_directory)-1)
     {
       copy_dir_t copy_stopped=CD_FINISHED;

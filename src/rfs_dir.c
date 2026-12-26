@@ -438,10 +438,17 @@ static int reiser_dir(disk_t *disk_car, const partition_t *partition, dir_data_t
     strcat(name,entry.de_name);
     if((entity=reiserfs_object_create(ls->current_fs,name,1)))
     {
-      unsigned int thislen;
+      const unsigned int thislen=(MAX_NAME_LEN(DEFAULT_BLOCK_SIZE)<DIR_NAME_LEN?MAX_NAME_LEN(DEFAULT_BLOCK_SIZE):DIR_NAME_LEN);
+      unsigned int i;
       file_info_t *new_file=(file_info_t *)MALLOC(sizeof(*new_file));
-      thislen=(MAX_NAME_LEN(DEFAULT_BLOCK_SIZE)<DIR_NAME_LEN?MAX_NAME_LEN(DEFAULT_BLOCK_SIZE):DIR_NAME_LEN);
-      memcpy(new_file->name,entry.de_name,thislen);
+      for(i=0; i<thislen; i++)
+      {
+	const unsigned char c=entry.de_name[i];
+	if(c=='/')
+	  new_file->name[i]='_';
+	else
+	  new_file->name[i]=c;
+      }
       new_file->name[thislen-1]='\0';
 
       new_file->status=0;

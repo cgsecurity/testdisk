@@ -54,6 +54,10 @@ int exfat_read_cluster(disk_t *disk, const partition_t *partition, const struct 
   @ requires \valid(partition);
   @ requires \valid_read(exfat_header);
   @ requires \separated(partition, exfat_header);
+  @ assigns partition->upart_type;
+  @ assigns partition->blocksize;
+  @ assigns partition->fsname[0];
+  @ assigns partition->info[0 .. 127];
   @*/
 static void set_exFAT_info(partition_t *partition, const struct exfat_super_block*exfat_header)
 {
