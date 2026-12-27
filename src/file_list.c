@@ -980,6 +980,9 @@ extern const file_hint_t file_hint_veg;
 #if !defined(SINGLE_FORMAT) || defined(SINGLE_FORMAT_vfb)
 extern const file_hint_t file_hint_vfb;
 #endif
+#if !defined(SINGLE_FORMAT) || defined(SINGLE_FORMAT_vhdx)
+extern const file_hint_t file_hint_vhdx;
+#endif
 #if !defined(SINGLE_FORMAT) || defined(SINGLE_FORMAT_vib)
 extern const file_hint_t file_hint_vib;
 #endif
@@ -2039,6 +2042,9 @@ file_enable_t array_file_enable[]=
 #endif
 #if !defined(SINGLE_FORMAT) || defined(SINGLE_FORMAT_vfb)
   { .enable=0, .file_hint=&file_hint_vfb  },
+#endif
+#if !defined(SINGLE_FORMAT) || defined(SINGLE_FORMAT_vhdx)
+  { .enable=0, .file_hint=&file_hint_vhdx },
 #endif
 #if !defined(SINGLE_FORMAT) || defined(SINGLE_FORMAT_vib)
   { .enable=0, .file_hint=&file_hint_vib  },
