@@ -8,6 +8,8 @@ testdisk \- Scan and repair disk partitions
 .BI "testdisk /version
 .sp
 .BI "testdisk /list [/log]
+.sp
+.BI "testdisk [/log] [/readonly] /cmd image.dd advanced,recursiveundelete,dest=directory
 .SH DESCRIPTION
    \fBTestDisk\fP checks and recovers lost partitions
    It works with :
@@ -52,6 +54,31 @@ dump raw sectors
 .TP
 .B /list
 display current partitions
+.TP
+.B /readonly
+never open the disks or images in write mode
+.SH RECURSIVE UNDELETE
+Find the deleted files in all the directories of a FAT16 filesystem, including the
+deleted directories, and copy them to a new directory with a report.
+It's available in the Advanced menu and in the command line:
+.sp
+.B recursiveundelete[,preview][,ext=jpg+png][,unverifieddest],dest=directory
+.TP
+.B preview
+only write the report, no file is recovered
+.TP
+.B ext=
+only recover the files using one of these extensions
+.TP
+.B unverifieddest
+go on even if TestDisk can't check that the destination isn't stored on the source
+.TP
+.B dest=
+existing directory, must be the last parameter. It's refused if it's stored on the source.
+.PP
+Exit status is 0 when the operation is complete, 1 if it has failed or has been
+interrupted, 2 if a parameter or the destination is refused.
+A status of 0 doesn't mean that all the files have been recovered: read the report.
 .SH SEE ALSO
 .BR fdisk (8),
 .BR photorec (8).

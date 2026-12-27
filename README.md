@@ -40,6 +40,9 @@ Both are licensed under the GNU General Public License.
 See the [latest documentation](https://github.com/cgsecurity/testdisk_documentation)
 To build from source, read [INSTALL](INSTALL).
 
+To recover all the deleted files of a FAT16 card at once, read
+[Recursive Undelete](README_recursive_undelete.md).
+
 Christophe GRENIER
 [grenier@cgsecurity.org](mailto:grenier@cgsecurity.org)
 [https://www.cgsecurity.org/](https://www.cgsecurity.org/)
