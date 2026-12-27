@@ -63,6 +63,7 @@
 #include "addpart.h"
 #include "addpartn.h"
 #include "io_redir.h"
+#include "rundeln.h"
 
 extern const arch_fnct_t arch_gpt;
 extern const arch_fnct_t arch_i386;
@@ -237,6 +238,10 @@ static int adv_string_to_command(char**current_cmd, list_part_t **current_elemen
     {
       command='u';
     }
+    else if(check_command(current_cmd,"recursiveundelete",17)==0)
+    {
+      command='r';
+    }
     else if(check_command(current_cmd,"superblock",10)==0)
     {
       command='s';
@@ -283,6 +288,9 @@ static const char *adv_get_boot_description(const partition_t *partition)
 
 static const char *adv_get_options_for_partition(const partition_t *partition)
 {
+  /* Recursive undelete is only available for FAT16 */
+  if(partition->upart_type==UP_FAT16 && (is_part_fat(partition) || is_fat(partition)))
+    return "turbcq";
   if(is_part_fat(partition))
   {
     return "tubcq";
@@ -474,6 +482,7 @@ void interface_adv(disk_t *disk_car, const int verbose,const int dump_ind, const
       {'s',"Superblock",NULL},
       {'l',"List", "List and copy files"},
       {'u',"Undelete", "File undelete"},
+      {'r',"Recursive Undelete", "Find and recover the deleted files from all the directories"},
       {'c',"Image Creation", "Create an image"},
 //      {'a',"Add", "Add temporary partition (Expert only)"},
       {'q',"Quit","Return to main menu"},
@@ -595,6 +604,11 @@ void interface_adv(disk_t *disk_car, const int verbose,const int dump_ind, const
 	case 'u':
 	case 'U':
 	  adv_menu_undelete_selected(disk_car, current_element->part, verbose, current_cmd);
+	  rewrite=1;
+	  break;
+	case 'r':
+	case 'R':
+	  recursive_undelete_part(disk_car, current_element->part, verbose, current_cmd);
 	  rewrite=1;
 	  break;
 	case 'l':

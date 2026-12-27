@@ -72,6 +72,7 @@
 #include "tlog.h"
 #include "autoset.h"
 #include "hidden.h"
+#include "rundeln.h"
 
 #ifdef HAVE_SIGACTION
 int need_to_stop=0;
@@ -110,6 +111,7 @@ static void display_help(void)
       "/log          : create a testdisk.log file\n" \
       "/debug        : add debug information\n" \
       "/list         : display current partitions\n" \
+      "/readonly     : never open the disks or images in write mode\n" \
       "\n" \
       "TestDisk checks and recovers lost partitions\n" \
       "It works with :\n" \
@@ -241,6 +243,7 @@ int main( int argc, char **argv )
   const char *logfile="testdisk.log";
   int log_opened=0;
   int log_errno=0;
+  int exit_status=0;
   if(argc <= 0)
     return 1;
   /* srand needed for GPT creation (weak is ok) */
@@ -262,6 +265,10 @@ int main( int argc, char **argv )
   }
 #endif
   printf("TestDisk %s, Data Recovery Utility, %s\nChristophe GRENIER <grenier@cgsecurity.org>\nhttps://www.cgsecurity.org\n",VERSION,TESTDISKDATE);
+  /* Disks are opened while parsing the parameters, /readonly may be anywhere */
+  for(i=1;i<argc;i++)
+    if((strcmp(argv[i],"/readonly")==0) || (strcmp(argv[i],"-readonly")==0))
+      testdisk_mode&=~TESTDISK_O_RDWR;
   for(i=1;i<argc;i++)
   {
     if((strcmp(argv[i],"/dump")==0) || (strcmp(argv[i],"-dump")==0))
@@ -327,6 +334,10 @@ int main( int argc, char **argv )
     }
     else if((strcmp(argv[i],"/nosetlocale")==0) || (strcmp(argv[i],"-nosetlocale")==0))
       run_setlocale=0;
+    else if((strcmp(argv[i],"/readonly")==0) || (strcmp(argv[i],"-readonly")==0))
+    {
+      /* Already handled */
+    }
     else if((strcmp(argv[i],"/safe")==0) || (strcmp(argv[i],"-safe")==0))
       safe=1;
     else if((strcmp(argv[i],"/saveheader")==0) || (strcmp(argv[i],"-saveheader")==0))
@@ -473,6 +484,11 @@ int main( int argc, char **argv )
 #ifdef HAVE_NCURSES
   end_ncurses();
 #endif
+  {
+    const char *message=recursive_undelete_cli_result(&exit_status);
+    if(message!=NULL)
+      printf("%s\n", message);
+  }
   log_info("\n");
   while(done==0)
   {
@@ -526,5 +542,5 @@ int main( int argc, char **argv )
     run_sudo(argc, argv, create_log);
   }
 #endif
-  return 0;
+  return exit_status;
 }
