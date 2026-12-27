@@ -50,6 +50,7 @@
 #include "setdate.h"
 
 #define MSDOS_MKMODE(a,m) ((m & ((a & ATTR_RO) ? LINUX_S_IRUGO|LINUX_S_IXUGO : LINUX_S_IRWXUGO)) | ((a & ATTR_DIR) ? LINUX_S_IFDIR : LINUX_S_IFREG))
+#define FAT_LFN_SLOTS_MAX	20	/* ceil(256 * 2 / 26) */
 struct fat_dir_struct
 {
   struct fat_boot_sector*boot_sector;
@@ -168,7 +169,12 @@ ParseLongDeleted:
       if (ds->alias_checksum != alias_checksum)
 	goto ParseLongDeleted;
       de++;
-      long_slots++;
+      /* A long filename uses 20 slots at most. If there are more deleted slots,
+       * only keep the ones next to the short name: unicode[] must not overflow */
+      if(long_slots < FAT_LFN_SLOTS_MAX)
+	long_slots++;
+      else
+	de_initial++;
     }
 ParseLongDeletedNext:
     if ((de->attr & ATTR_VOLUME)!=0)
@@ -219,7 +225,7 @@ ParseLong:
       unsigned char slots;
       unsigned char slot;
       slots = id & ~0x40;
-      if (slots > 20 || slots==0)	/* ceil(256 * 2 / 26) */
+      if (slots > FAT_LFN_SLOTS_MAX || slots==0)
 	goto RecEnd;
       long_slots = slots;
       alias_checksum = ds->alias_checksum;
