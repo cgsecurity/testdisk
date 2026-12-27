@@ -27,6 +27,10 @@ Makefile
 /src/qphotorec
 /src/rcc_qphotorec.cpp
 /src/testdisk
+/src/test_rundel
+/src/test_rundel.log
+/src/test_rundel.trs
+/src/test-suite.log
 
 # OS specific files
 *~
