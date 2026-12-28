@@ -190,7 +190,7 @@ int menu_photorec_cli(list_part_t *list_part, struct ph_param *params, struct ph
       {
 	init_search_space(list_search_space, params->disk, params->partition);
       }
-      if(params->carve_free_space_only>0)
+      if(params->carve_free_space_only>0 && mode_init_space!=INIT_SPACE_PREINIT)
       {
 	params->blocksize=remove_used_space(params->disk, params->partition, list_search_space);
       }
